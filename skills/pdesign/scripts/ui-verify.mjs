@@ -1,11 +1,11 @@
 #!/usr/bin/env bun
 /**
- * ui-verify.mjs (v2) — Zero-dependency deterministic UI/UX verification gate (pdesign Tier-1 + Rung-5)
+ * ui-verify.mjs (v2.1) — Zero-dependency deterministic UI/UX verification gate (pdesign Tier-1 + Rung-5)
  * Drives real headless Chromium via Chrome DevTools Protocol (CDP).
  *
  * Usage:
  *   bun ui-verify.mjs <url-or-file> [--out dir] [--states s1,s2] [--themes light,dark]
- *                     [--viewports 1440x900,390x844] [--strict-tokens]
+ *                     [--viewports 1440x900,390x844] [--strict-tokens] [--strict-motion]
  *                     [--auto-probe] [--probes <json-or-file>]
  */
 
@@ -40,6 +40,7 @@ function parseArgs(argv) {
       { name: 'mobile', width: 390, height: 844 },
     ],
     strictTokens: false,
+    strictMotion: false,
     autoProbe: false,
     probes: [],
   };
@@ -49,6 +50,7 @@ function parseArgs(argv) {
     else if (a === '--states') args.states = argv[++i].split(',').filter(Boolean);
     else if (a === '--themes') args.themes = argv[++i].split(',').filter(Boolean);
     else if (a === '--strict-tokens') args.strictTokens = true;
+    else if (a === '--strict-motion') args.strictMotion = true;
     else if (a === '--auto-probe') args.autoProbe = true;
     else if (a === '--probes') {
       const raw = argv[++i];
@@ -64,7 +66,7 @@ function parseArgs(argv) {
     }
   }
   if (!args.target) {
-    console.error('Usage: bun ui-verify.mjs <url-or-file> [--out dir] [--states s1,s2] [--themes light,dark] [--strict-tokens] [--auto-probe]');
+    console.error('Usage: bun ui-verify.mjs <url-or-file> [--out dir] [--states s1,s2] [--themes light,dark] [--strict-tokens] [--strict-motion] [--auto-probe]');
     process.exit(2);
   }
   return args;
@@ -650,6 +652,321 @@ async function runKeyboardAudit(cdp) {
   return { violations, tabStopsReached: seenSet.size };
 }
 
+async function runMotionAndTouchAudit(cdp, vp, includeStylesheetAudit) {
+  const violations = [];
+  const isMobile = vp.width <= 480;
+
+  // 1. Mobile input font-size check (iOS Safari auto-zooms inputs < 16px)
+  if (isMobile) {
+    const zoomIssues = await cdp.eval(`(() => {
+      const ignored = new Set(['checkbox', 'radio', 'range', 'file', 'button', 'submit', 'reset', 'hidden', 'color', 'image']);
+      const issues = [];
+      for (const el of document.querySelectorAll('input, select, textarea')) {
+        if (el.tagName === 'INPUT' && ignored.has((el.type || 'text').toLowerCase())) continue;
+        const st = getComputedStyle(el);
+        if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) === 0) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        const fs = parseFloat(st.fontSize);
+        if (fs < 15.9) {
+          issues.push({
+            fontSize: Math.round(fs * 10) / 10,
+            selector: el.tagName.toLowerCase() + (el.id ? '#' + el.id : el.name ? '[name="' + el.name + '"]' : ''),
+          });
+        }
+      }
+      return issues;
+    })()`);
+    for (const item of zoomIssues || []) {
+      violations.push({
+        check: 'mobile-input-zoom',
+        group: 'motion',
+        severity: 'P1',
+        detail: `Mobile form control computed font-size is ${item.fontSize}px (< 16px triggers iOS Safari auto-zoom)`,
+        selector: item.selector,
+      });
+    }
+  }
+
+  if (!includeStylesheetAudit) {
+    return { violations };
+  }
+
+  // 2. CSSOM & computed-style motion/touch hygiene audit
+  const cssAudit = await cdp.eval(`(() => {
+    const LAYOUT_PROPS = new Set([
+      'width', 'height', 'min-width', 'max-width', 'min-height', 'max-height',
+      'top', 'right', 'bottom', 'left',
+      'margin', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
+      'padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
+      'font-size',
+    ]);
+    const parseDurationMs = (raw) => {
+      if (!raw) return 0;
+      return Math.max(0, ...String(raw).split(',').map((part) => {
+        const s = part.trim();
+        if (s.endsWith('ms')) return parseFloat(s) || 0;
+        if (s.endsWith('s')) return (parseFloat(s) || 0) * 1000;
+        return 0;
+      }));
+    };
+
+    const issues = [];
+    const seen = new Set();
+    const pushUnique = (check, detail, selector) => {
+      const key = check + '|' + selector + '|' + detail;
+      if (seen.has(key)) return;
+      seen.add(key);
+      issues.push({ check, detail, selector });
+    };
+
+    let hasReducedMotionMedia = false;
+    let hasActiveMotionRules = false;
+
+    const walkRules = (rules, ctx) => {
+      if (!rules) return;
+      for (const rule of Array.from(rules)) {
+        if (rule.type === CSSRule.MEDIA_RULE) {
+          const cond = (rule.conditionText || rule.media?.mediaText || '').toLowerCase();
+          const isReduced = cond.includes('prefers-reduced-motion');
+          if (isReduced) hasReducedMotionMedia = true;
+          walkRules(rule.cssRules, {
+            inReducedMotion: ctx.inReducedMotion || isReduced,
+            inHoverMedia: ctx.inHoverMedia || /hover\\s*:\\s*hover/.test(cond),
+          });
+        } else if (rule.type === CSSRule.KEYFRAMES_RULE) {
+          const name = rule.name || 'unnamed';
+          hasActiveMotionRules = true;
+          for (const kf of Array.from(rule.cssRules || [])) {
+            const keyText = (kf.keyText || '').toLowerCase();
+            const isStart = keyText.split(',').some((k) => {
+              const t = k.trim();
+              return t === '0%' || t === 'from';
+            });
+            for (const prop of Array.from(kf.style || [])) {
+              const p = prop.toLowerCase();
+              if (LAYOUT_PROPS.has(p)) {
+                pushUnique(
+                  'motion-layout-property',
+                  '@keyframes ' + name + ' animates layout property "' + p + '" (use transform/opacity/clip-path)',
+                  '@keyframes ' + name
+                );
+              }
+            }
+            if (isStart) {
+              const tf = (kf.style?.getPropertyValue('transform') || '').replace(/\\s+/g, '');
+              if (/(^|[^a-zA-Z])scale(3d)?\\(0(,0(,0)?)?\\)/.test(tf)) {
+                pushUnique(
+                  'motion-scale-from-zero',
+                  '@keyframes ' + name + ' starts from ' + tf + ' (prefer scale(0.95) + opacity: 0)',
+                  '@keyframes ' + name
+                );
+              }
+            }
+          }
+        } else if (rule.type === CSSRule.STYLE_RULE) {
+          const sel = rule.selectorText || '';
+          const st = rule.style;
+          if (!st) continue;
+
+          // Unscoped :hover check (sticky hover on touch devices)
+          if (!ctx.inHoverMedia && !ctx.inReducedMotion && /:hover\\b/.test(sel)) {
+            pushUnique(
+              'mobile-unscoped-hover',
+              'Selector "' + sel + '" uses :hover outside @media (hover: hover) (causes sticky hover on touch)',
+              sel
+            );
+          }
+
+          // 100vh shell check (mobile address-bar clipping)
+          for (const dimProp of ['height', 'min-height']) {
+            const val = (st.getPropertyValue(dimProp) || '').trim();
+            if (/\\b100vh\\b/i.test(val) && !/\\b100[ds]vh\\b/i.test(rule.cssText || '')) {
+              pushUnique(
+                'mobile-100vh-shell',
+                'Rule "' + sel + '" uses ' + dimProp + ': ' + val + ' (prefer 100dvh or 100svh for mobile)',
+                sel
+              );
+            }
+          }
+
+          if (!ctx.inReducedMotion) {
+            // Transition checks (handles both expanded longhands and var()-containing shorthands)
+            const tPropRaw = (st.getPropertyValue('transition-property') || '').trim();
+            const tDurRaw = (st.getPropertyValue('transition-duration') || '').trim();
+            const tShort = (st.getPropertyValue('transition') || '').trim();
+            const durMs = parseDurationMs(tDurRaw || (tShort.match(/\\b\\d*\\.?\\d+m?s\\b/g) || []).join(','));
+
+            if (durMs > 0 && tPropRaw !== 'none' && tShort !== 'none') {
+              hasActiveMotionRules = true;
+              let props = [];
+              if (tPropRaw) {
+                props = tPropRaw.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+              } else if (tShort) {
+                // Split shorthand on top-level commas (ignoring commas inside var()/cubic-bezier())
+                const segs = [];
+                let depth = 0;
+                let cur = '';
+                for (const ch of tShort) {
+                  if (ch === '(') depth++;
+                  else if (ch === ')') depth = Math.max(0, depth - 1);
+                  if (ch === ',' && depth === 0) {
+                    segs.push(cur.trim());
+                    cur = '';
+                  } else {
+                    cur += ch;
+                  }
+                }
+                if (cur.trim()) segs.push(cur.trim());
+                const timingWords = new Set(['ease', 'ease-in', 'ease-out', 'ease-in-out', 'linear', 'step-start', 'step-end', 'normal', 'allow-discrete']);
+                for (const seg of segs) {
+                  const stripped = seg.replace(/[a-z-]+\\([^)]*\\)/gi, ' ').trim();
+                  const tokens = stripped.split(/\\s+/).filter(Boolean);
+                  const propTok = tokens.find((tok) => !/^\\d*\\.?\\d+m?s$/i.test(tok) && !timingWords.has(tok.toLowerCase()));
+                  props.push((propTok || 'all').toLowerCase());
+                }
+              } else {
+                props = ['all'];
+              }
+              if (props.includes('all')) {
+                pushUnique(
+                  'motion-transition-all',
+                  'Rule "' + sel + '" uses transition: all (' + durMs + 'ms); list explicit compositor properties',
+                  sel
+                );
+              }
+              for (const p of props) {
+                if (LAYOUT_PROPS.has(p)) {
+                  pushUnique(
+                    'motion-layout-property',
+                    'Rule "' + sel + '" transitions layout property "' + p + '" (' + durMs + 'ms); animate transform/opacity instead',
+                    sel
+                  );
+                }
+              }
+              if (durMs > 400 && !/data-allow-slow-motion/.test(sel)) {
+                pushUnique(
+                  'motion-excessive-duration',
+                  'Rule "' + sel + '" transition duration is ' + durMs + 'ms (> 400ms feels sluggish for UI)',
+                  sel
+                );
+              }
+            }
+
+            const aName = (st.getPropertyValue('animation-name') || '').trim();
+            const aDur = parseDurationMs(st.getPropertyValue('animation-duration'));
+            const aShort = (st.getPropertyValue('animation') || '').trim();
+            if ((aName && aName !== 'none' && aDur > 0) || (aShort && aShort !== 'none' && parseDurationMs((aShort.match(/\\b\\d*\\.?\\d+m?s\\b/g) || []).join(',')) > 0)) {
+              hasActiveMotionRules = true;
+            }
+          }
+
+          // Recurse into CSS-nested rules inside style rules
+          if (rule.cssRules && rule.cssRules.length > 0) {
+            walkRules(rule.cssRules, ctx);
+          }
+        } else if (rule.cssRules && rule.cssRules.length > 0) {
+          walkRules(rule.cssRules, ctx);
+        }
+      }
+    };
+
+    for (const sheet of Array.from(document.styleSheets || [])) {
+      try {
+        walkRules(sheet.cssRules, { inReducedMotion: false, inHoverMedia: false });
+      } catch {
+        // Cross-origin stylesheet; skip gracefully
+      }
+    }
+
+    // Collect currently visible elements that have active transitions or animations
+    const animatedEls = [];
+    for (const el of document.querySelectorAll('*')) {
+      const st = getComputedStyle(el);
+      if (st.display === 'none' || st.visibility === 'hidden') continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      const tDur = parseDurationMs(st.transitionDuration);
+      const aDur = st.animationName && st.animationName !== 'none' ? parseDurationMs(st.animationDuration) : 0;
+      if (tDur > 50 || aDur > 50) {
+        hasActiveMotionRules = true;
+        animatedEls.push({
+          selector: el.tagName.toLowerCase() + (el.id ? '#' + el.id : el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\\s+/)[0] : ''),
+          tDur,
+          aDur,
+        });
+      }
+    }
+
+    return { issues, hasReducedMotionMedia, hasActiveMotionRules, animatedCount: animatedEls.length };
+  })()`);
+
+  for (const item of cssAudit?.issues || []) {
+    violations.push({
+      check: item.check,
+      group: 'motion',
+      severity: 'P1',
+      detail: item.detail,
+      selector: item.selector,
+    });
+  }
+
+  // 3. Real CDP prefers-reduced-motion: reduce emulation verification
+  if (cssAudit?.hasActiveMotionRules) {
+    await cdp.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+    });
+    try {
+      const stillAnimated = await cdp.eval(`(() => {
+        const parseDurationMs = (raw) => {
+          if (!raw) return 0;
+          return Math.max(0, ...String(raw).split(',').map((part) => {
+            const s = part.trim();
+            if (s.endsWith('ms')) return parseFloat(s) || 0;
+            if (s.endsWith('s')) return (parseFloat(s) || 0) * 1000;
+            return 0;
+          }));
+        };
+        const offenders = [];
+        for (const el of document.querySelectorAll('*')) {
+          const st = getComputedStyle(el);
+          if (st.display === 'none' || st.visibility === 'hidden') continue;
+          const r = el.getBoundingClientRect();
+          if (r.width === 0 || r.height === 0) continue;
+          const tDur = st.transitionProperty !== 'none' ? parseDurationMs(st.transitionDuration) : 0;
+          const aDur = st.animationName && st.animationName !== 'none' ? parseDurationMs(st.animationDuration) : 0;
+          if (tDur > 50 || aDur > 50) {
+            offenders.push({
+              selector: el.tagName.toLowerCase() + (el.id ? '#' + el.id : el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\\s+/)[0] : ''),
+              tDur,
+              aDur,
+            });
+            if (offenders.length >= 5) break;
+          }
+        }
+        return offenders;
+      })()`);
+
+      if (!cssAudit.hasReducedMotionMedia || (stillAnimated && stillAnimated.length > 0)) {
+        const sample = (stillAnimated || []).map((o) => `${o.selector}(t=${o.tDur}ms,a=${o.aDur}ms)`).join(', ');
+        violations.push({
+          check: 'motion-reduced-motion-missing',
+          group: 'motion',
+          severity: 'P1',
+          detail: !cssAudit.hasReducedMotionMedia
+            ? `Page defines animations/transitions without any @media (prefers-reduced-motion: reduce) rule${sample ? ` (still active under reduce: ${sample})` : ''}`
+            : `Under prefers-reduced-motion: reduce, animated elements still run >50ms: ${sample}`,
+          selector: '@media (prefers-reduced-motion: reduce)',
+        });
+      }
+    } finally {
+      await cdp.send('Emulation.setEmulatedMedia', { features: [] });
+    }
+  }
+
+  return { violations };
+}
+
 async function runInteractiveProbes(cdp, customProbes, autoProbe) {
   const results = [];
   const violations = [];
@@ -848,14 +1165,14 @@ async function main() {
     await cdp.send('Accessibility.enable');
 
     const report = {
-      version: 2,
+      version: 2.1,
       target: args.target,
       url: targetUrl,
       timestamp: new Date().toISOString(),
       runs: [],
       probeResults: [],
       staticViolations: isLocalFile ? checkStaticSourceTokens(resolve(args.target)) : [],
-      summary: { rung: 4, totalViolations: 0, p0: 0, p1: 0, statesVerified: 0, probesPassed: 0, screenshots: [] },
+      summary: { rung: 4, totalViolations: 0, p0: 0, p1: 0, motionViolations: 0, statesVerified: 0, probesPassed: 0, screenshots: [] },
     };
 
     const stateSignatures = new Map();
@@ -863,7 +1180,8 @@ async function main() {
 
     for (const theme of args.themes) {
       for (const state of args.states) {
-        for (const vp of args.viewports) {
+        for (let vpIdx = 0; vpIdx < args.viewports.length; vpIdx++) {
+          const vp = args.viewports[vpIdx];
           cdp.events = [];
           await cdp.send('Emulation.setDeviceMetricsOverride', {
             width: vp.width,
@@ -919,6 +1237,13 @@ async function main() {
           // v2: Run keyboard Tab focus audit on BOTH desktop and mobile!
           const kbRes = await runKeyboardAudit(cdp);
 
+          // v2.1: Run motion & mobile-touch hygiene audit when --strict-motion is enabled
+          let motionViolations = [];
+          if (args.strictMotion) {
+            const mRes = await runMotionAndTouchAudit(cdp, vp, vpIdx === 0);
+            motionViolations = mRes.violations;
+          }
+
           // v2: Run interactive Rung-5 probes once on desktop default state
           let probeViolations = [];
           if (!probesRan && vp.width > 480 && (args.autoProbe || args.probes.length > 0)) {
@@ -937,6 +1262,7 @@ async function main() {
             ...domRes.violations,
             ...axViolations,
             ...kbRes.violations,
+            ...motionViolations,
             ...probeViolations,
           ];
 
@@ -983,8 +1309,11 @@ async function main() {
     report.summary.totalViolations = allViolations.length;
     report.summary.p0 = allViolations.filter((v) => v.severity === 'P0').length;
     report.summary.p1 = allViolations.filter((v) => v.severity === 'P1').length;
+    report.summary.motionViolations = allViolations.filter((v) => v.group === 'motion').length;
     report.summary.probesPassed = report.probeResults.filter((p) => p.passed).length;
-    report.summary.verdict = report.summary.p0 === 0 && (!args.strictTokens || report.summary.p1 === 0) ? 'PASS' : 'FAIL';
+    const hasBlockingTokenP1 = args.strictTokens && allViolations.some((v) => v.severity === 'P1' && v.group !== 'motion');
+    const hasBlockingMotion = args.strictMotion && report.summary.motionViolations > 0;
+    report.summary.verdict = report.summary.p0 === 0 && !hasBlockingTokenP1 && !hasBlockingMotion ? 'PASS' : 'FAIL';
     report.summary.rung = (report.summary.verdict === 'PASS' && report.summary.probesPassed > 0) ? 5 : 4;
 
     if (args.out) {

@@ -13,8 +13,8 @@ A `pstack`-inspired, `pskill`-lean design stack: intentional craft + determinist
 2. **Data Shape & Hostile Content Before Chrome.** Declare mutually exclusive UI states (`loading | empty | populated | partial-error | offline | extreme-data`) as closed types/fixtures *before* styling. Test 0 items, 60-char unbroken strings, `390px` mobile, and dark mode before polishing the happy path.
 3. **One Focal Point; Proximity Over Boxes.** Pick one primary anchor per viewport; demote secondary controls by >=2 hierarchy tiers. Use whitespace, `1px` hairlines, and balanced display type (`text-wrap: balance`) instead of nested cards (`maxCardNesting <= 1`). Never duplicate the same primary CTA in one viewport; subtract a competing control before adding one.
 4. **Semantic Tokens & Real Copy Only.** Zero hardcoded hex/rgb outside token blocks; zero lorem ipsum or vague "Confirm / Are you sure?" prompts. Copy length is structural layout.
-5. **Prove It Renders & Interacts (5-Rung Certainty Ladder).** Never approve UI from source code (Rung 1–2) or JSDOM (Rung 3). Run `scripts/ui-verify.mjs --strict-tokens --auto-probe` in headless Chromium across viewports/states (Rung 4) and real keyboard/interactive transitions (Rung 5).
-6. **Tier-1 Gates Before Vision Tokens.** Run `ui-verify.mjs` *first* (overflow, clips, WCAG AA contrast, hitbox occlusion/overlap, `44px`/`24px` targets, AX names, desktop+mobile Tab focus, card nesting, duplicate CTAs, orphan headlines, slider alignment, console errors). Spend cross-family VLM critique tokens only after Tier 1 exits `0`.
+5. **Prove It Renders & Interacts (5-Rung Certainty Ladder).** Never approve UI from source code (Rung 1–2) or JSDOM (Rung 3). Run `scripts/ui-verify.mjs --strict-tokens --strict-motion --auto-probe` in headless Chromium across viewports/states (Rung 4) and real keyboard/interactive transitions (Rung 5).
+6. **Tier-1 Gates Before Vision Tokens.** Run `ui-verify.mjs` *first* (overflow, clips, WCAG AA contrast, hitbox occlusion/overlap, `44px`/`24px` targets, AX names, desktop+mobile Tab focus, card nesting, duplicate CTAs, orphan headlines, slider alignment, compositor-only motion & reduced-motion, mobile `>=16px` inputs & scoped hover, console errors). Spend cross-family VLM critique tokens only after Tier 1 exits `0`.
 7. **Steal Ideas, Never Frankenstein Fragments.** From `arena` losers, re-derive structural ideas under the winning aesthetic—never paste mismatched visual components.
 
 ## Playbook Router (Load At Most 1–2 References)
@@ -25,6 +25,8 @@ A `pstack`-inspired, `pskill`-lean design stack: intentional craft + determinist
 | Palette, type, token system | `tokens` | `visual-system.md` |
 | Flows, IA, `@coder` handoff | `flow-spec` | `brief-and-states.md` |
 | Build or redesign screen | `craft` | `brief-and-states.md` + `visual-system.md` |
+| Motion, gestures, or mobile feel | `motion` / `mobile-touch` | `motion-and-touch.md` |
+| Stress-test with worst-case data | `break-ui` | `brief-and-states.md` |
 | Declutter AI-slop screen | `distill` | `visual-system.md` |
 | Audit live build / PR | `critique` | `critique-rubric.md` |
 

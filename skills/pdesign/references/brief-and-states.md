@@ -20,7 +20,7 @@ Never model UI with overlapping booleans (`isLoading`, `hasError`, `isEmpty`). E
 | `loading` | Skeleton or progress matching populated geometry (prevents CLS > 0.1). |
 | `partial-error` / `error` | Preserve unaffected data; name the actual failure in plain English + concrete recovery action (`Retry`, `Re-authenticate`). |
 | `offline` / `degraded` | Explicit connection banner, disabled write controls with explanation, read-only cached data preserved if available. |
-| `extreme-data` | 60+ char unbroken filenames/URLs (`overflow-wrap: anywhere` or ellipsis with full `title`/AX name), 100+ items, quota near 100%. |
+| `extreme-data` | Realistic, schema-backed worst-case values injected through the same data boundary (never `"aaaaaaa"`): long hyphenated names (`Aleksandra Wiśniewska-Kowalczyk`), unbreakable emails, 1-char names (`Jo`), singular `1` vs `0` vs `1,284` counts, missing optional fields/avatars, 60+ char filenames/URLs (`overflow-wrap: anywhere` or ellipsis with full `title`/AX name). Wire behind a dev-only state toggle (`window.__SET_UI_STATE__('extreme')`). |
 
 ## 3. Orthogonal Environment Axes & Rung-5 Interactive Probes
 Verify every view across:
