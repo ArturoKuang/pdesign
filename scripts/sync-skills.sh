@@ -3,43 +3,63 @@ set -euo pipefail
 
 HOME_DIR="${HOME}"
 SKILLS_DIR="${HOME_DIR}/.agents/skills"
-PDESIGN_SRC="${HOME_DIR}/.agents/repos/pdesign/skills/pdesign"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SKILLS_SRC_DIR="${REPO_ROOT}/skills"
 
 usage() {
-  cat <<'EOF'
+  cat <<EOF
 Usage: sync-skills.sh [--link | --unlink | --status]
-  --link    Symlink ~/.agents/skills/pdesign -> ~/.agents/repos/pdesign/skills/pdesign
-  --unlink  Remove ~/.agents/skills/pdesign symlink
-  --status  Show current pdesign symlink status
+  --link    Symlink all skills in ${SKILLS_SRC_DIR}/* into ${SKILLS_DIR}/
+  --unlink  Remove symlinks for skills in ${SKILLS_SRC_DIR}/* from ${SKILLS_DIR}/
+  --status  Show current symlink status for all repo skills
 EOF
 }
 
-link_pdesign() {
-  mkdir -p "${SKILLS_DIR}"
-  ln -sfn "${PDESIGN_SRC}" "${SKILLS_DIR}/pdesign"
-  echo "Linked ${SKILLS_DIR}/pdesign -> ${PDESIGN_SRC}"
+skill_dirs() {
+  for dir in "${SKILLS_SRC_DIR}"/*; do
+    if [ -d "${dir}" ] && [ -f "${dir}/SKILL.md" ]; then
+      printf '%s\n' "${dir}"
+    fi
+  done
 }
 
-unlink_pdesign() {
-  if [ -L "${SKILLS_DIR}/pdesign" ]; then
-    rm "${SKILLS_DIR}/pdesign"
-    echo "Removed ${SKILLS_DIR}/pdesign"
-  else
-    echo "No symlink at ${SKILLS_DIR}/pdesign"
-  fi
+link_skills() {
+  mkdir -p "${SKILLS_DIR}"
+  while IFS= read -r src; do
+    name="$(basename "${src}")"
+    ln -sfn "${src}" "${SKILLS_DIR}/${name}"
+    echo "Linked ${SKILLS_DIR}/${name} -> ${src}"
+  done < <(skill_dirs)
+}
+
+unlink_skills() {
+  while IFS= read -r src; do
+    name="$(basename "${src}")"
+    target="${SKILLS_DIR}/${name}"
+    if [ -L "${target}" ]; then
+      rm "${target}"
+      echo "Removed ${target}"
+    else
+      echo "No symlink at ${target}"
+    fi
+  done < <(skill_dirs)
 }
 
 status() {
-  if [ -L "${SKILLS_DIR}/pdesign" ]; then
-    echo "pdesign linked: yes ($(readlink "${SKILLS_DIR}/pdesign"))"
-  else
-    echo "pdesign linked: no"
-  fi
+  while IFS= read -r src; do
+    name="$(basename "${src}")"
+    target="${SKILLS_DIR}/${name}"
+    if [ -L "${target}" ]; then
+      echo "${name} linked: yes ($(readlink "${target}"))"
+    else
+      echo "${name} linked: no"
+    fi
+  done < <(skill_dirs)
 }
 
 case "${1:-}" in
-  --link) link_pdesign ;;
-  --unlink) unlink_pdesign ;;
+  --link) link_skills ;;
+  --unlink) unlink_skills ;;
   --status) status ;;
   *) usage; exit 1 ;;
 esac

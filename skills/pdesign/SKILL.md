@@ -28,6 +28,7 @@ A `pstack`-inspired, `pskill`-lean design stack: intentional craft + determinist
 | Motion, gestures, or mobile feel | `motion` / `mobile-touch` | `motion-and-touch.md` |
 | Stress-test with worst-case data | `break-ui` | `brief-and-states.md` |
 | Declutter AI-slop screen | `distill` | `visual-system.md` |
+| Interactive page, report, dashboard, calculator | `canvas` | `../pdesign-canvas/SKILL.md` (companion skill) |
 | Audit live build / PR | `critique` | `critique-rubric.md` |
 
 ## Human Taste Gate vs. Autonomous Craft
