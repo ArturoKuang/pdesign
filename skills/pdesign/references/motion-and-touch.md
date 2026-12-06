@@ -30,7 +30,13 @@ Decide by interaction frequency *before* choosing a curve:
 - **Reduced motion (mandatory):** Always provide `@media (prefers-reduced-motion: reduce)` that collapses transitions/animations or switches movement to instant/minimal opacity fades.
 - **Motion review format:** Report animation audits as a markdown table: `| Before | After | Why |`.
 
-## 3. Mobile Web & Touch Ergonomics
+## 3. Rendering & Scroll Performance Hygiene
+- **Never thrash layout:** Batch all DOM reads before writes—measure once, then animate via `transform` / `opacity` (FLIP) instead of interleaving reads and mutations in one frame.
+- **Scroll-linked motion:** Never drive animations from `scroll` listeners, `scrollTop`, or `scrollY`. Prefer CSS Scroll/View Timelines (`animation-timeline: view()`), use `IntersectionObserver` to pause off-screen loops, and ensure every `requestAnimationFrame` loop has an explicit stop condition.
+- **Paint, blur & layers:** Restrict paint-triggering transitions (`color`, `background-color`) to small isolated controls; never animate inherited CSS variables on ancestors. Keep `blur()` / `backdrop-filter` animations `<= 8px`, one-shot, and never on large surfaces. Apply `will-change` surgically only during active animation.
+- **View Transitions & tool boundaries:** Use View Transitions only for navigation-level shifts—never for interruptible, high-frequency controls. Fix performance inside the project's existing animation stack; do not migrate libraries or mix competing systems that each measure layout.
+
+## 4. Mobile Web & Touch Ergonomics
 Design touch surfaces to eliminate the classic "feels like a web page" tells:
 
 | Symptom | Required Fix |
@@ -43,7 +49,7 @@ Design touch surfaces to eliminate the classic "feels like a web page" tells:
 | Long-press selects button label | `user-select: none` on buttons, tabs, and drag handles |
 | Pull-to-refresh or vertical scroll hijacks swipe | `overscroll-behavior: none` on app shell; `touch-action: pan-y` on horizontal carousels |
 
-## 4. Direct-Manipulation Gestures (Sheets, Drawers, Swipes)
+## 5. Direct-Manipulation Gestures (Sheets, Drawers, Swipes)
 - **Track 1:1 from grab offset:** Use Pointer Events with `setPointerCapture`; never snap an element to center on grab.
 - **Carry velocity & allow interruption:** Sample recent `pointermove` velocity on release to decide dismiss vs. snap-back, and allow grabbing a moving surface mid-animation without jumping.
 - **Verify on hardware when shipping touch flows:** Emulators miss sticky hover, safe-area insets, rubber-banding, and virtual keyboards; run `ui-verify.mjs --strict-motion` for Tier-1 static/emulated checks first.

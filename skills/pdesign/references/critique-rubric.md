@@ -1,6 +1,6 @@
 # Adversarial Visual QA & Verifiability Rubric (`critique`)
 
-Adapts `pstack`'s `interrogate` + `blast-radius` to UI/UX without blinding QA to perceptual hierarchy or burning vision tokens on lintable bugs.
+Adapts `pstack`'s `interrogate` + `blast-radius` to UI/UX without blinding QA to perceptual hierarchy or burning vision tokens on lintable bugs. For read-only design-drift audits and `@coder` improvement plans on existing surfaces, load `brownfield-audit.md`; for focused WCAG/ARIA/focus fixes, load `accessibility.md`.
 
 ## 1. The 3-Tier Verifiability Spectrum
 - **Tier 1 — Deterministic Hard Blocker (`scripts/ui-verify.mjs --strict-tokens --strict-motion --auto-probe`):** Zero LLM opinion. Overflow, clipped text, WCAG AA contrast, hitbox overlap/occlusion, target size (`>=24px` desktop / `>=44px` mobile), Chromium AX tree names/landmarks/headings, desktop+mobile keyboard Tab focus, token compliance, `maxCardNesting <= 1`, duplicate visible primary CTAs, display headline orphans, slider tick alignment, motion/compositor/reduced-motion hygiene, mobile `>=16px` input zoom & hover scoping, runtime errors, and Rung-5 interactive probes. **Must exit `0` before Tier 2 runs.**

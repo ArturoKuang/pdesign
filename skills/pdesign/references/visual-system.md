@@ -20,8 +20,8 @@ Plus: **2 Reference Anchors** (exact traits borrowed & rejected) and **3 Context
   - **Warm Editorial Visuals:** Avoid flat geometric smiley circles or raw box diagrams for people/illustrations; use layered warm SVG portraits/scenes, subtle tonal depth, and unhurried whitespace bands.
 
 ## 3. Structural Layout, Typography & Contrast Discipline
-- **Proximity over borders (`maxCardNesting <= 1`):** Group related elements with spacing ratios (`4 / 8 / 16 / 24 / 32px`) and `1px` hairline dividers—never nest bordered cards inside bordered cards.
-- **Honest control geometry:** Slider tick labels must align proportionally to `[min, max]` (never space `"7"` evenly at 33% on a `1–30` track); reserve underlines strictly for real links.
+- **Proximity over borders (`maxCardNesting <= 1`):** Group related elements with spacing ratios (`4 / 8 / 16 / 24 / 32px`) and `1px` hairline dividers—never nest bordered cards inside bordered cards. Use a fixed `z-index` token scale (no arbitrary `z-9999`).
+- **Typographic balance & honest control geometry:** Use `text-wrap: balance` on headings and `text-wrap: pretty` on body copy. Slider tick labels must align proportionally to `[min, max]` (never space `"7"` evenly at 33% on a `1–30` track); reserve underlines strictly for real links.
 - **Semantic tokens only:** Define all colors once in `:root` / `[data-theme]`. Every readable text pair must hit `>= 4.5:1` normal / `>= 3.0:1` large. Never use muted gray (`< 4.5:1`) for essential labels or error copy.
 - **Copy is layout:** Use specific domain verbs ("Revoke link", "Empty Trash (14.2 GB)") and delete filler headers ("Ready to host on X?", "Welcome to Y!").
 

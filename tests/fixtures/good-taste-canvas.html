@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · Slate Ledger</title>
+<style>
+  :root { --canvas: #141414; --canvas-ink: #8a8a8a; --canvas-ink-strong: #ededed; --canvas-panel: rgba(28,28,28,.92); --canvas-line: rgba(255,255,255,.1); }
+  :root {
+    --taste-ground: #0b0b0c;
+    --taste-surface: #141417;
+    --taste-ink: #ededed;
+    --taste-ink-soft: #9b9ba3;
+    --taste-line: rgba(255, 255, 255, 0.1);
+    --taste-accent: #22c55e;
+    --taste-sans: ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --taste-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+</style>
+<script src="../../skills/pdesign-taste/assets/canvas/canvas.js"></script>
+</head>
+<body>
+<!--
+TASTE · Slate Ledger
+Source:   internal regression fixture · captured 2026-12-06
+Feels:    compact technical ledger; obsidian ground, crisp hairlines, single emerald signal
+Axes:     Pro-Tool Utility | Compact | Quiet | Flat Typographic | Monochrome + 1 Accent
+Rules:    - Ink #ededed / #9b9ba3 on #0b0b0c; elevated surface #141417; zero pure white fills
+          - Display 600 at 36/40, tracking -0.025em; body 14/20 at 400 with tabular-nums
+          - Primary column ≈ 65% width; section spacing 3× internal row gap (24px vs 8px)
+          - Hairlines 1px rgba(255,255,255,0.1); radius 6px controls, 10px containers
+Swaps:    system ui-sans-serif for offline deterministic tests
+Avoid:    glows, gradients on panels, decorative badges, weights above 600
+-->
+
+<template id="palette" data-name="Palette · obsidian ground, ink and emerald" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 13px/18px var(--taste-sans); }
+    .wrap { padding: 28px; }
+    .strip { display: flex; height: 96px; border-radius: 10px; overflow: hidden; outline: 1px solid var(--taste-line); }
+    .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 18px; }
+    .keys i { display: block; width: 14px; height: 14px; border-radius: 4px; margin-bottom: 6px; outline: 1px solid var(--taste-line); }
+    .role { color: var(--taste-ink-soft); }
+  </style>
+  <div class="wrap">
+    <div class="strip">
+      <div style="flex:68;background:#0b0b0c"></div><div style="flex:18;background:#141417"></div><div style="flex:10;background:#ededed"></div><div style="flex:4;background:#22c55e"></div>
+    </div>
+    <div class="keys">
+      <div><i style="background:#0b0b0c"></i>#0b0b0c<div class="role">ground · 68%</div></div>
+      <div><i style="background:#141417"></i>#141417<div class="role">surface · 18%</div></div>
+      <div><i style="background:#ededed"></i>#ededed<div class="role">ink · primary</div></div>
+      <div><i style="background:#22c55e"></i>#22c55e<div class="role">accent · active</div></div>
+    </div>
+  </div>
+</template>
+
+<template id="fonts" data-name="Fonts · system sans, two weights" data-w="540">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .card { padding: 28px; display: grid; gap: 16px; }
+    .aa { font-size: 84px; line-height: 0.9; letter-spacing: -0.04em; font-weight: 600; }
+    .set { font-size: 14px; line-height: 20px; color: var(--taste-ink-soft); }
+    .row { display: flex; justify-content: space-between; border-top: 1px solid var(--taste-line); padding-top: 10px; font-size: 16px; }
+    .row span { font-size: 12px; color: var(--taste-ink-soft); font-weight: 400; }
+  </style>
+  <div class="card">
+    <div class="aa">Aa</div>
+    <div class="set">ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789</div>
+    <div class="row" style="font-weight:600">Ledger telemetry <span>600 · titles, actions</span></div>
+    <div class="row" style="font-weight:400">Ledger telemetry <span>400 · rows, metadata</span></div>
+  </div>
+</template>
+
+<template id="type-scale" data-name="Type scale · title to mono caption" data-w="680">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .row { display: grid; grid-template-columns: 1fr 220px; gap: 20px; align-items: baseline; padding: 14px 28px; border-top: 1px solid var(--taste-line); }
+    .row:first-child { border-top: 0; padding-top: 26px; }
+    .row:last-child { padding-bottom: 26px; }
+    .meta { font-size: 12px; color: var(--taste-ink-soft); font-variant-numeric: tabular-nums; }
+  </style>
+  <div class="row"><span style="font:600 36px/40px var(--taste-sans);letter-spacing:-0.025em">Queue throughput</span><span class="meta">display · 600 · 36/40 · -0.025em</span></div>
+  <div class="row"><span style="font:600 18px/24px var(--taste-sans);letter-spacing:-0.015em">Active workers</span><span class="meta">heading · 600 · 18/24 · -0.015em</span></div>
+  <div class="row"><span style="font:400 14px/20px var(--taste-sans);color:var(--taste-ink-soft)">42 jobs completed in the last 5 minutes.</span><span class="meta">body · 400 · 14/20 · 0</span></div>
+</template>
+
+<template id="signature" data-name="Signature · live telemetry strip" data-w="840">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .shell { padding: 36px 40px; }
+    .eyebrow { font-size: 12px; color: var(--taste-ink-soft); margin-bottom: 10px; }
+    h2 { margin: 0 0 24px; font-size: 36px; line-height: 40px; letter-spacing: -0.025em; font-weight: 600; }
+    .strip { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--taste-line); border-radius: 10px; background: var(--taste-surface); }
+    .cell { padding: 18px 20px; border-left: 1px solid var(--taste-line); }
+    .cell:first-child { border-left: 0; }
+    .k { font-size: 12px; color: var(--taste-ink-soft); }
+    .v { font-size: 24px; font-weight: 600; margin-top: 6px; font-variant-numeric: tabular-nums; }
+    .ok { color: var(--taste-accent); }
+  </style>
+  <div class="shell">
+    <div class="eyebrow">Cluster us-west-2</div>
+    <h2>Zero dropped frames across 14 nodes.</h2>
+    <div class="strip">
+      <div class="cell"><div class="k">P99 latency</div><div class="v">18.4 ms</div></div>
+      <div class="cell"><div class="k">Healthy workers</div><div class="v ok">14 / 14</div></div>
+      <div class="cell"><div class="k">Queue depth</div><div class="v">0</div></div>
+    </div>
+  </div>
+</template>
+
+<template id="primary-action" data-name="Button · primary and hairline states" data-w="560">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .grid { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 14px 18px; padding: 28px; align-items: center; }
+    .lbl { font-size: 12px; color: var(--taste-ink-soft); }
+    button { font: 600 14px/1 var(--taste-sans); border: 0; border-radius: 6px; padding: 10px 14px; cursor: pointer; transition: background-color 140ms var(--taste-ease), transform 140ms var(--taste-ease); }
+    .pri { background: var(--taste-accent); color: #052e16; }
+    .pri:hover, .pri.is-hover { background: #4ade80; }
+    .sec { background: transparent; color: var(--taste-ink); box-shadow: inset 0 0 0 1px var(--taste-line); }
+    .sec:hover, .sec.is-hover { background: rgba(255,255,255,0.06); }
+    button:active, button.is-press { transform: scale(0.97); }
+    button:focus-visible, button.is-focus { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+  </style>
+  <div class="grid">
+    <span class="lbl">rest</span><span class="lbl">hover</span><span class="lbl">press</span><span class="lbl">focus</span>
+    <button class="pri" type="button">Deploy</button><button class="pri is-hover" type="button">Deploy</button><button class="pri is-press" type="button">Deploy</button><button class="pri is-focus" type="button">Deploy</button>
+    <button class="sec" type="button">Pause</button><button class="sec is-hover" type="button">Pause</button><button class="sec is-press" type="button">Pause</button><button class="sec is-focus" type="button">Pause</button>
+  </div>
+</template>
+
+<template id="application" data-name="Application · empty queue recovery card" data-w="520">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .box { margin: 28px; padding: 24px; border: 1px solid var(--taste-line); border-radius: 10px; background: var(--taste-surface); }
+    h3 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
+    p { margin: 0 0 18px; font-size: 14px; line-height: 20px; color: var(--taste-ink-soft); }
+    button { font: 600 13px/1 var(--taste-sans); border: 0; border-radius: 6px; padding: 10px 14px; background: var(--taste-accent); color: #052e16; cursor: pointer; }
+    button:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+  </style>
+  <div class="box">
+    <h3>No scheduled jobs</h3>
+    <p>All recurring sync pipelines are paused for this workspace.</p>
+    <button type="button">Create schedule</button>
+  </div>
+</template>
+</body>
+</html>

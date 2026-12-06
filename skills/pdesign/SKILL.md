@@ -22,12 +22,16 @@ A `pstack`-inspired, `pskill`-lean design stack: intentional craft + determinist
 | Task | Playbook | Read Reference |
 |---|---|---|
 | Greenfield / no `DESIGN.md` | `explore` (2–3 spikes → Human Gate) | `visual-system.md` + `fleet-routing.md` |
+| Document / reconstruct `DESIGN.md` from repo or URL | `design-md` | `design-md.md` |
+| Extract visual taste from URL, image, or video | `taste` | `../pdesign-taste/SKILL.md` (companion skill) |
 | Palette, type, token system | `tokens` | `visual-system.md` |
 | Flows, IA, `@coder` handoff | `flow-spec` | `brief-and-states.md` |
 | Build or redesign screen | `craft` | `brief-and-states.md` + `visual-system.md` |
-| Motion, gestures, or mobile feel | `motion` / `mobile-touch` | `motion-and-touch.md` |
+| Motion, perf, gestures, or mobile feel | `motion` / `mobile-touch` | `motion-and-touch.md` |
+| Accessibility, ARIA, forms, modal focus | `a11y` | `accessibility.md` |
 | Stress-test with worst-case data | `break-ui` | `brief-and-states.md` |
 | Declutter AI-slop screen | `distill` | `visual-system.md` |
+| Audit existing surface for drift / handoff plan | `improve` | `brownfield-audit.md` |
 | Interactive page, report, dashboard, calculator | `canvas` | `../pdesign-canvas/SKILL.md` (companion skill) |
 | Audit live build / PR | `critique` | `critique-rubric.md` |
 
